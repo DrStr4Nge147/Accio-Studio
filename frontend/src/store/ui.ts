@@ -2,7 +2,7 @@ import { create } from "zustand";
 import { persist } from "zustand/middleware";
 
 export type Theme = "dark" | "light" | "system";
-export type Tab = "create" | "edit" | "gallery" | "settings";
+export type Tab = "create" | "edit" | "gallery" | "xyplot" | "settings";
 
 interface UiState {
   theme: Theme;

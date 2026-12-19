@@ -10,6 +10,7 @@ It ships with its own portable copy of ComfyUI as the engine. You never open Com
 - **Edit**: Multi-edit (up to 9 images, head and body swap presets), Inpaint (paint a mask; remove or move an object) and Outpaint (drag the edges out).
 - **Character sheet** (in Edit): upload one photo and get a sheet of face close-ups and a sheet of full-body views. *One by one* renders every angle at full quality and stitches them into a grid (slow: one render per view); *Merged* has the model draw each whole sheet in one picture (two renders, quicker, lower quality).
 - **Gallery** of everything you made, with thumbnails, "Reuse settings" and "Send to Edit".
+- **XY Plot**: compare LoRA files from different training epochs. Pick the epochs (X axis) and optionally a second axis (strength, seed or prompt); every cell renders with the same prompt and seed and the results are stitched into one labeled grid.
 
 | Desktop | Mobile |
 |---|---|

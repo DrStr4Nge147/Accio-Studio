@@ -17,11 +17,12 @@ SECURITY_HEADERS = [
     (b"x-frame-options", b"DENY"),
     (b"referrer-policy", b"no-referrer"),
 ]
+SAMEORIGIN_FRAME_HEADERS = [(k, b"SAMEORIGIN" if k == b"x-frame-options" else v) for k, v in SECURITY_HEADERS]
 
 
 def guarded(path: str) -> bool:
-    """The API, the live socket and the dev page need a session. The built app and its assets are public (they hold no data)."""
-    return (path.startswith("/api/") or path == "/dev") and path not in PUBLIC_PATHS
+    """The API, the live socket and the dev and XY plot pages need a session. The built app and its assets are public (they hold no data)."""
+    return (path.startswith("/api/") or path in ("/dev", "/xyplot")) and path not in PUBLIC_PATHS
 
 
 def _json_error(status: int, code: str, message: str) -> bytes:
@@ -57,9 +58,12 @@ class GuardMiddleware:
         if denial:
             return await self._deny(scope, receive, send, *denial)
 
+        # The XY plot page is shown inside the app's own XY Plot tab: only this origin may frame it.
+        headers = SAMEORIGIN_FRAME_HEADERS if path == "/xyplot" else SECURITY_HEADERS
+
         async def send_with_headers(message):
             if message["type"] == "http.response.start":
-                message["headers"] = [*message.get("headers", []), *SECURITY_HEADERS]
+                message["headers"] = [*message.get("headers", []), *headers]
             await send(message)
 
         await self.app(scope, receive, send_with_headers if scope["type"] == "http" else send)

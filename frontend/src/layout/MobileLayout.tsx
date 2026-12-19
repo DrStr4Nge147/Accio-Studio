@@ -1,4 +1,4 @@
-import { ArrowRight, ChevronLeft, ChevronRight, LayoutGrid, Maximize2, Settings as GearIcon, Sparkles, Terminal, WandSparkles } from "lucide-react";
+import { ArrowRight, ChevronLeft, ChevronRight, LayoutGrid, LayoutTemplate, Maximize2, Settings as GearIcon, Sparkles, Terminal, WandSparkles } from "lucide-react";
 import type { Job } from "../api/types";
 import { CoffeeBadge } from "../components/CoffeeBadge";
 import { StatsBadge } from "../components/StatsBadge";
@@ -18,6 +18,7 @@ import { EDIT_MODES, useEdit } from "../features/edit/store";
 import { useWorkspace } from "../features/edit/workspace";
 import { LazyGallery } from "../features/gallery/LazyGallery";
 import { RecentStrip } from "../features/history/SidePanes";
+import { XyPlotFrame } from "../features/xyplot/XyPlotTab";
 import { Thumb } from "../features/history/Thumb";
 import { SelectedStage, EmptyStage } from "../components/stage/Stage";
 import { jobSize } from "../lib/jobView";
@@ -31,6 +32,7 @@ const TABS: { id: Tab; label: string; icon: typeof Sparkles }[] = [
   { id: "create", label: "Create", icon: Sparkles },
   { id: "edit", label: "Edit", icon: WandSparkles },
   { id: "gallery", label: "Gallery", icon: LayoutGrid },
+  { id: "xyplot", label: "XY Plot", icon: LayoutTemplate },
   { id: "settings", label: "Settings", icon: GearIcon },
 ];
 
@@ -248,9 +250,19 @@ export function MobileLayout() {
       </Sheet>
       <HealthBanner />
       <main className="flex min-h-0 flex-1 flex-col">
-        {tab === "create" ? <CreateMobile /> : tab === "edit" ? <EditMobile /> : tab === "settings" ? <SettingsTab /> : <LazyGallery />}
+        {tab === "create" ? (
+          <CreateMobile />
+        ) : tab === "edit" ? (
+          <EditMobile />
+        ) : tab === "xyplot" ? (
+          <XyPlotFrame className="min-h-0 flex-1" />
+        ) : tab === "settings" ? (
+          <SettingsTab />
+        ) : (
+          <LazyGallery />
+        )}
       </main>
-      <nav aria-label="Main" className="safe-b grid flex-none grid-cols-4 border-t border-line bg-surface">
+      <nav aria-label="Main" className="safe-b grid flex-none grid-cols-5 border-t border-line bg-surface">
         {TABS.map(({ id, label, icon: Icon }) => (
           <button
             key={id}

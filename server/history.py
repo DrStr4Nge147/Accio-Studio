@@ -90,8 +90,9 @@ class History:
     def list(
         self, limit: int = 30, before: float | None = None, status: str | None = None, group: str | None = None
     ) -> list[dict[str, Any]]:
-        """Newest first. `group` is "create" or "edit" (everything that is not create). Per-view renders of a sheet are not listed."""
-        where, args = ["parent IS NULL"], []
+        """Newest first. `group` is "create" or "edit" (everything that is not create). Per-view renders of a sheet are not listed,
+        and neither are XY plots (see list_mode): the gallery does not know that mode."""
+        where, args = ["parent IS NULL", "mode != 'xyplot'"], []
         if before is not None:
             where.append("created_at < ?")
             args.append(before)
@@ -107,6 +108,14 @@ class History:
         args.append(limit)
         with self._lock:
             return [self._row(r) for r in self._db.execute(q, args).fetchall()]
+
+    def list_mode(self, mode: str, limit: int) -> list[dict[str, Any]]:
+        """Newest first: top-level jobs of one mode (the modes `list` leaves out)."""
+        with self._lock:
+            rows = self._db.execute(
+                "SELECT * FROM jobs WHERE parent IS NULL AND mode = ? ORDER BY created_at DESC LIMIT ?", (mode, limit)
+            ).fetchall()
+        return [self._row(r) for r in rows]
 
     def delete(self, job_id: str) -> bool:
         """Remove a finished job's record. The image file stays in the backend's output folder."""

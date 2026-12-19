@@ -124,7 +124,7 @@ def test_cookie_helpers():
 
 
 def test_private_routes_need_a_session(client):
-    for path in ("/api/health", "/api/jobs", "/api/catalog", "/api/connection", "/api/queue", "/dev"):
+    for path in ("/api/health", "/api/jobs", "/api/catalog", "/api/connection", "/api/queue", "/api/xyplots", "/dev", "/xyplot"):
         r = client.get(path)
         assert r.status_code == 401, path
     assert client.get("/api/auth/status").json() == {"configured": False, "authenticated": False, "setup_code_needed": True}
@@ -273,6 +273,15 @@ def test_security_headers_and_no_cors(client):
     r = client.get("/api/auth/status", headers={"Origin": "https://evil.example"})
     assert r.headers["x-content-type-options"] == "nosniff" and r.headers["x-frame-options"] == "DENY"
     assert "access-control-allow-origin" not in r.headers
+
+
+def test_only_the_xy_plot_page_may_be_framed_and_only_by_this_origin(client):
+    setup_and_login(client)
+    r = client.get("/xyplot")
+    assert r.status_code == 200 and "LoRA XY plot" in r.text
+    assert r.headers["x-frame-options"] == "SAMEORIGIN"
+    assert client.get("/dev").headers["x-frame-options"] == "DENY"
+    assert client.get("/api/xyplots").json() == {"jobs": []}
 
 
 def test_validation_errors_do_not_echo_internals(client):

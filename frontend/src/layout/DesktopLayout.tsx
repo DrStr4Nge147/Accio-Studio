@@ -1,4 +1,4 @@
-import { LayoutGrid, Settings as GearIcon, Sparkles, WandSparkles } from "lucide-react";
+import { LayoutGrid, LayoutTemplate, Settings as GearIcon, Sparkles, WandSparkles } from "lucide-react";
 import { CoffeeBadge } from "../components/CoffeeBadge";
 import { HealthBanner } from "../components/HealthBanner";
 import { IconButton } from "../components/ui/controls";
@@ -15,6 +15,7 @@ import { EditModeSwitch } from "../features/edit/EditControls";
 import { EDIT_MODES, useEdit } from "../features/edit/store";
 import { LazyGallery } from "../features/gallery/LazyGallery";
 import { HistoryPane, QueuePane, RecentStrip } from "../features/history/SidePanes";
+import { XY_PLOT_HINT, XyPlotFrame } from "../features/xyplot/XyPlotTab";
 import { jobGroup, jobSize, passOf, shortLabel } from "../lib/jobView";
 import { useJobs } from "../store/jobs";
 import { useUi, type Tab } from "../store/ui";
@@ -23,6 +24,7 @@ const NAV: { id: Tab; label: string; icon: typeof Sparkles }[] = [
   { id: "create", label: "Create", icon: Sparkles },
   { id: "edit", label: "Edit", icon: WandSparkles },
   { id: "gallery", label: "Gallery", icon: LayoutGrid },
+  { id: "xyplot", label: "XY Plot", icon: LayoutTemplate },
 ];
 
 function ContextLine() {
@@ -33,6 +35,7 @@ function ContextLine() {
   });
   const variant = useCreate((s) => s.variant);
   const editMode = useEdit((s) => s.mode);
+  if (tab === "xyplot") return <span className="text-[13px] text-text-3">Compare LoRA epochs</span>;
   if (tab === "edit") {
     const label = EDIT_MODES.find((m) => m.value === editMode)?.label;
     if (!job) return <span className="text-[13px] text-text-3">{label}</span>;
@@ -105,7 +108,9 @@ export function DesktopLayout() {
         ) : (
           <div className="min-h-0 flex-1 space-y-3 overflow-y-auto px-4 py-3.5">
             {nav}
-            <p className="text-[13px] text-text-3">Open an image to see it large, reuse its settings or send it to Edit. Use Select to remove images from the history.</p>
+            <p className="text-[13px] text-text-3">
+              {tab === "xyplot" ? XY_PLOT_HINT : "Open an image to see it large, reuse its settings or send it to Edit. Use Select to remove images from the history."}
+            </p>
           </div>
         )}
       </aside>
@@ -116,8 +121,8 @@ export function DesktopLayout() {
           <ContextLine />
           <StatsBadge />
         </div>
-        <div className="min-h-0 flex-1 px-4 pb-4">{tab === "create" ? <SelectedStage /> : tab === "edit" ? <EditCanvas /> : <LazyGallery />}</div>
-        {tab !== "gallery" && <RecentStrip group={tab === "edit" ? "edit" : "create"} />}
+        <div className="min-h-0 flex-1 px-4 pb-4">{tab === "create" ? <SelectedStage /> : tab === "edit" ? <EditCanvas /> : tab === "xyplot" ? <XyPlotFrame className="h-full rounded-m" /> : <LazyGallery />}</div>
+        {tab !== "gallery" && tab !== "xyplot" && <RecentStrip group={tab === "edit" ? "edit" : "create"} />}
         <ConsoleDrawer />
       </section>
 

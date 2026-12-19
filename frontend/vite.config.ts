@@ -31,13 +31,13 @@ export default defineConfig({
       },
       workbox: {
         // App shell only: never cache the API, WebSocket traffic or result images.
-        navigateFallbackDenylist: [/^\/api\//, /^\/dev/],
+        navigateFallbackDenylist: [/^\/api\//, /^\/dev/, /^\/xyplot/],
         globPatterns: ["**/*.{js,css,html,svg,woff2,png}"],
       },
     }),
   ],
   server: {
-    proxy: { "/api": { target: "http://localhost:7862", ws: true } },
+    proxy: { "/api": { target: "http://localhost:7862", ws: true }, "/xyplot": "http://localhost:7862" },
   },
   build: { target: "es2022" },
 });

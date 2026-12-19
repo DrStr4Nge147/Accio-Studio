@@ -43,8 +43,9 @@ from config import DATA_DIR, FRONTEND_DIST, ROOT, comfy_dir, comfy_url, load_man
 from history import History
 from jobs import JobManager
 from logtail import read_log
-from schemas import CharSheetParams, JobRequest
+from schemas import CharSheetParams, JobRequest, XyPlotParams
 from sheets import SheetManager
+from xyplot import XyPlotManager
 
 log = logging.getLogger("accio")
 STATIC_DIR = ROOT / "server" / "static"
@@ -126,11 +127,13 @@ async def lifespan(app: FastAPI):
     app.state.jobs = JobManager(app.state.comfy, app.state.history)
     out_dir = outputs.output_dir(comfy_dir(settings)) if outputs.can_delete(settings, comfy_dir(settings)) else None
     app.state.sheets = SheetManager(app.state.jobs, app.state.history, app.state.comfy, out_dir)
+    app.state.xyplots = XyPlotManager(app.state.jobs, app.state.history, app.state.comfy, out_dir)
     app.state.auth = Auth(DATA_DIR / "sessions.json", settings["session_days"])
     app.state.cache = {}
     app.state.downloads = ModelDownloads(MANIFEST, on_finish=app.state.cache.clear)
     await app.state.jobs.start()
     await app.state.sheets.resume()
+    await app.state.xyplots.resume()
     unload = float(settings["auto_unload_minutes"])
     unloader = asyncio.create_task(auto_unload(app, unload), name="auto-unload") if unload > 0 else None
     if app.state.auth.setup_code:
@@ -142,6 +145,7 @@ async def lifespan(app: FastAPI):
         unloader.cancel()
     app.state.downloads.cancel()
     await app.state.sheets.stop()
+    await app.state.xyplots.stop()
     await app.state.jobs.stop()
     await app.state.comfy.aclose()
 
@@ -300,6 +304,8 @@ async def catalog(request: Request):
 @app.post("/api/build")
 async def dry_run(req: JobRequest, request: Request):
     """Build the prompt without queueing it (inspection / structural comparison)."""
+    if isinstance(req.params, XyPlotParams):
+        raise HTTPException(422, "XY plots can only be queued.")
     cat = await make_catalog(
         request,
         need_loras=bool(getattr(req.params, "loras", None)),
@@ -311,12 +317,16 @@ async def dry_run(req: JobRequest, request: Request):
 
 @app.post("/api/jobs", status_code=201)
 async def create_job(req: JobRequest, request: Request):
+    prefix = request.app.state.settings["output_prefix"]
+    if isinstance(req.params, XyPlotParams):
+        # The X LoRAs live on the params, not in `loras`: the list is always needed (the generic check below would skip it).
+        cat = await make_catalog(request, need_loras=True, need_unets=False)
+        return await request.app.state.xyplots.create(req.params, cat, prefix)
     cat = await make_catalog(
         request,
         need_loras=bool(getattr(req.params, "loras", None)),
         need_unets=bool(getattr(req.params, "unet_name", None)),
     )
-    prefix = request.app.state.settings["output_prefix"]
     if isinstance(req.params, CharSheetParams):
         return await request.app.state.sheets.create(req.params, cat, prefix)
     built = engine.build(req.params, cat, output_prefix=prefix)
@@ -330,6 +340,13 @@ async def list_jobs(
     if status not in (None, "queued", "running", "done", "error", "cancelled") or group not in (None, "create", "edit"):
         raise HTTPException(422, "Unknown filter.")
     jobs = request.app.state.history.list(max(1, min(limit, 100)), before, status, group)
+    return {"jobs": [request.app.state.jobs.public(j["id"]) for j in jobs]}
+
+
+@app.get("/api/xyplots")
+async def list_xyplots(request: Request, limit: int = 30):
+    """XY plots, newest first. They are not part of /api/jobs (the gallery does not know this mode)."""
+    jobs = request.app.state.history.list_mode("xyplot", max(1, min(limit, 100)))
     return {"jobs": [request.app.state.jobs.public(j["id"]) for j in jobs]}
 
 
@@ -366,6 +383,8 @@ async def cancel_job(job_id: str, request: Request):
     row = request.app.state.history.get(job_id)
     if row and row["mode"] == "charsheet":
         job = await request.app.state.sheets.cancel(job_id)
+    elif row and row["mode"] == "xyplot":
+        job = await request.app.state.xyplots.cancel(job_id)
     else:
         job = await request.app.state.jobs.cancel(job_id)
     if not job:
@@ -559,6 +578,11 @@ async def ws_endpoint(ws: WebSocket):
 @app.get("/dev", include_in_schema=False)
 async def dev_page():
     return FileResponse(STATIC_DIR / "testpage.html")
+
+
+@app.get("/xyplot", include_in_schema=False)
+async def xyplot_page():
+    return FileResponse(STATIC_DIR / "xyplot.html")
 
 
 class FrontendFiles(StaticFiles):

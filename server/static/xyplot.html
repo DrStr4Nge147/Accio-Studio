@@ -1,0 +1,545 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<script>if (window.self !== window.top) document.documentElement.classList.add("embedded");</script>
+<title>Accio Studio - LoRA XY plot</title>
+<style>
+  @font-face { font-family: "Instrument Sans"; src: url(/assets/instrument-sans-BbzFLZTg.woff2) format("woff2-variations"); font-weight: 400 700; font-display: swap; }
+  @font-face { font-family: Fraunces; src: url(/assets/fraunces-soft-C-lS_vzd.woff2) format("woff2-variations"); font-weight: 100 900; font-display: swap; }
+  /* Same tokens as the main app (dark theme). */
+  :root { --bg: #0b0a0f; --surface: #121118; --raised: #1a1922; --overlay: #24222e; --line: #2c2a37; --line-strong: #3d3a4b;
+          --fg: #f1eadb; --text-2: #b9b2a3; --dim: #8a8478; --accent: #e8b04a; --on-accent: #17120a; --accent-wash: #e8b04a1f; --bad: #ef7b6c;
+          --r-s: 10px; --r-m: 14px; color-scheme: dark; }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body { margin: 0; background: var(--bg); color: var(--fg); font: 14px/1.45 "Instrument Sans", system-ui, -apple-system, "Segoe UI", sans-serif; }
+  header { padding: 14px 16px 4px; display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 12px; }
+  html.embedded header { display: none; }
+  h1 { font: 500 22px/1.2 Fraunces, Georgia, serif; margin: 0; }
+  h2 { font-size: 12px; font-weight: 600; margin: 22px 0 8px; text-transform: uppercase; letter-spacing: .06em; color: var(--text-2); }
+  .layout { display: grid; grid-template-columns: minmax(340px, 440px) 1fr; gap: 16px; padding: 16px; align-items: start; }
+  html.embedded .layout { padding: 0 0 16px; }
+  main { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+  .panel { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-m); padding: 14px 16px; }
+  label { display: block; margin: 12px 0 5px; color: var(--text-2); font-size: 12.5px; }
+  input, select, textarea, button { font: inherit; color: var(--fg); background: var(--raised); border: 1px solid var(--line-strong); border-radius: var(--r-s); padding: 0 12px; min-height: 40px; }
+  textarea { padding: 10px 12px; min-height: 88px; resize: vertical; line-height: 1.45; }
+  input[type=checkbox] { width: 18px; height: 18px; min-height: 0; padding: 0; accent-color: var(--accent); }
+  input[type=text], input[type=number], select, textarea { width: 100%; }
+  input::placeholder, textarea::placeholder { color: var(--dim); }
+  button { cursor: pointer; font-weight: 500; white-space: nowrap; transition: background-color .15s, border-color .15s; }
+  button:hover { background: var(--overlay); }
+  button.go { width: 100%; min-height: 48px; background: var(--accent); color: var(--on-accent); border-color: var(--accent); font-weight: 600; font-size: 15px; }
+  button.go:hover { background: #f6cd7c; }
+  button:disabled { opacity: .5; cursor: not-allowed; }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .row { display: flex; gap: 8px; align-items: flex-end; flex-wrap: wrap; }
+  .row > * { flex: 1 1 90px; min-width: 0; }
+  .row > .auto { flex: 0 0 auto; }
+  .check { display: inline-flex; align-items: center; gap: 8px; margin: 8px 16px 0 0; color: var(--fg); font-size: 14px; min-height: 32px; cursor: pointer; }
+  .check input { margin: 0; }
+  .row > .check.auto { margin: 0; min-height: 40px; }
+  .lorabox { max-height: 280px; overflow: auto; border: 1px solid var(--line-strong); border-radius: var(--r-s); background: var(--raised); margin-top: 8px; overscroll-behavior: contain; }
+  .lorabox .check { display: flex; margin: 0; padding: 8px 12px; min-height: 40px; word-break: break-all; border-bottom: 1px solid var(--line); }
+  .lorabox .check:last-child { border-bottom: 0; }
+  .lorabox .check:hover { background: var(--overlay); }
+  .lorabox .check:has(input:checked) { background: var(--accent-wash); }
+  .fixed { display: grid; grid-template-columns: 1fr 84px auto; gap: 8px; margin-top: 8px; }
+  .msg { margin: 10px 0 0; font-size: 13px; }
+  .msg:empty { display: none; }
+  .err { color: var(--bad); white-space: pre-wrap; }
+  .warn { color: var(--accent); }
+  .dim { color: var(--dim); }
+  #status { color: var(--text-2); }
+  .bar { height: 6px; background: var(--raised); border-radius: 3px; overflow: hidden; margin: 10px 0; }
+  .bar > div { height: 100%; width: 0; background: var(--accent); transition: width .3s; }
+  #cancel { margin-top: 4px; }
+  #result:not(:empty) { margin-top: 12px; }
+  .grid-img { max-width: 100%; border-radius: var(--r-s); display: block; }
+  #result a { color: var(--accent); }
+  .cells { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; margin-top: 12px; }
+  .cell { font-size: 12px; color: var(--text-2); word-break: break-word; }
+  .cell img { width: 100%; border-radius: 8px; display: block; margin-bottom: 4px; }
+  .hist { display: flex; gap: 10px; overflow-x: auto; padding-bottom: 6px; scroll-snap-type: x proximity; }
+  .hitem { position: relative; flex: 0 0 112px; scroll-snap-align: start; }
+  .hitem .open { padding: 0; min-height: 0; border: 2px solid transparent; border-radius: var(--r-s); background: none; width: 100%; display: block; overflow: hidden; }
+  .hitem .open.sel { border-color: var(--accent); }
+  .hitem img { width: 100%; height: 84px; object-fit: cover; display: block; background: var(--raised); }
+  .hitem .del { position: absolute; top: 4px; right: 4px; min-height: 0; width: 28px; height: 28px; padding: 0; border-radius: 50%; line-height: 1; background: rgba(11,10,15,.75); border-color: transparent; }
+  .hitem .cap { font-size: 11.5px; color: var(--dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin-top: 3px; }
+  .runbar { margin-top: 16px; }
+
+  @media (max-width: 860px) {
+    .layout { grid-template-columns: 1fr; padding: 12px; gap: 12px; }
+    html.embedded .layout { padding: 0 12px 0; }
+    main { order: -1; gap: 12px; }  /* the run and history first: the form is long */
+    .panel { padding: 12px 14px; }
+    #current[hidden], #histpanel[hidden] { display: none; }
+    /* 16px stops iOS zooming into a field on focus. */
+    input, select, textarea, button { font-size: 16px; min-height: 44px; }
+    .lorabox .check, .check { font-size: 15px; }
+    .row > * { flex-basis: 120px; }
+    .runbar { position: sticky; bottom: 0; margin: 16px -14px -12px; padding: 10px 14px calc(10px + env(safe-area-inset-bottom)); background: var(--surface); border-top: 1px solid var(--line); border-radius: 0 0 var(--r-m) var(--r-m); }
+  }
+</style>
+</head>
+<body>
+<header><h1>LoRA XY plot</h1><span class="dim">Compare LoRA epochs on Krea 2. Same prompt and seed in every cell.</span></header>
+<div class="layout">
+  <form class="panel" id="form" autocomplete="off">
+    <label for="variant">Model variant</label>
+    <select id="variant"><option value="standard">Standard</option><option value="detailed">Detailed</option><option value="moss">MOSS</option></select>
+
+    <label for="prompt">Prompt</label>
+    <textarea id="prompt" maxlength="8000"></textarea>
+
+    <div class="row">
+      <div><label for="w">Width</label><input id="w" type="number" min="64" max="8192" step="8"></div>
+      <div><label for="h">Height</label><input id="h" type="number" min="64" max="8192" step="8"></div>
+    </div>
+
+    <div class="row">
+      <div><label for="seed">Seed</label><input id="seed" type="number" min="0" max="9007199254740991" step="1" placeholder="random"></div>
+      <button type="button" class="auto" id="dice" title="New random seed">Random</button>
+      <label class="check auto"><input type="checkbox" id="lock"> Lock</label>
+    </div>
+
+    <div class="row">
+      <div><label for="steps">Steps</label><input id="steps" type="number" min="1" max="100" step="1"></div>
+      <div><label for="cfg">CFG</label><input id="cfg" type="number" min="0" max="30" step="0.1"></div>
+    </div>
+    <div class="row">
+      <div><label for="sampler">Sampler</label><select id="sampler"></select></div>
+      <div><label for="scheduler">Scheduler</label><select id="scheduler"></select></div>
+    </div>
+    <div class="dim" style="font-size:12px;margin-top:4px">Blank = template default. For Detailed these apply to pass 1.</div>
+
+    <div style="margin-top:6px">
+      <label class="check"><input type="checkbox" id="sharpen"> Sharpen</label>
+      <label class="check kreaonly"><input type="checkbox" id="sv"> Seed variance</label>
+      <label class="check kreaonly"><input type="checkbox" id="te"> T-Enhancer</label>
+    </div>
+
+    <h2>X axis: LoRA files</h2>
+    <div class="row">
+      <div><label for="lfilter">Filter</label><input id="lfilter" type="text" placeholder="e.g. mychar"></div>
+      <div style="flex:0 0 90px"><label for="xs">Strength</label><input id="xs" type="number" min="-10" max="10" step="0.05"></div>
+    </div>
+    <div class="row" style="margin-top:6px">
+      <button type="button" id="selall" title="Select every LoRA the filter shows">Select shown</button>
+      <button type="button" id="selnone">Clear</button>
+      <span class="dim auto" id="selcount"></span>
+    </div>
+    <div class="lorabox" id="lorabox" role="group" aria-label="LoRA files"></div>
+
+    <h2>Fixed extra LoRAs (every cell)</h2>
+    <div id="fixedlist"></div>
+    <button type="button" id="addfixed" style="margin-top:6px">Add LoRA</button>
+    <datalist id="loradl"></datalist>
+
+    <h2>Y axis</h2>
+    <label for="yaxis">Vary by</label>
+    <select id="yaxis"><option value="none">None</option><option value="strength">Strength</option><option value="seed">Seed</option><option value="prompt">Prompt</option></select>
+    <label for="yvals" id="yvalslabel">Values</label>
+    <textarea id="yvals" style="min-height:60px"></textarea>
+
+    <p class="msg" id="cells" aria-live="polite"></p>
+    <p class="msg err" id="formerr" role="alert"></p>
+    <div class="runbar">
+      <button type="submit" class="go" id="run">Run XY plot</button>
+    </div>
+  </form>
+
+  <main>
+    <section class="panel" id="current" aria-live="polite" hidden>
+      <div id="status" class="dim">No run yet.</div>
+      <div class="bar" id="barwrap" hidden><div id="barfill"></div></div>
+      <button type="button" id="cancel" hidden>Cancel</button>
+      <div id="warnings" class="warn"></div>
+      <div id="error" class="err" role="alert"></div>
+      <div id="result"></div>
+    </section>
+    <section class="panel" id="histpanel" hidden>
+      <h2 style="margin-top:0">History</h2>
+      <div class="hist" id="hist"></div>
+      <div class="dim" id="histempty" hidden>No past XY plots.</div>
+    </section>
+  </main>
+</div>
+
+<script>
+"use strict";
+const $ = (id) => document.getElementById(id);
+const LS = "accio.xyplot.form.v1";
+const MAX_CELLS = 64, MAX_X = 16, MAX_Y = 8;
+
+let catalog = { loras: [], samplers: [], schedulers: [], defaults: {} };
+let selected = new Set();      // chosen X LoRAs
+let fixed = [];                // [{name, strength}]
+let curJob = null, pollTimer = null, polling = false;
+
+const naturalCmp = (a, b) => a.localeCompare(b, undefined, { numeric: true, sensitivity: "base" });
+
+async function api(url, opts) {
+  const r = await fetch(url, opts);
+  let j = null;
+  try { j = await r.json(); } catch (e) { /* non-JSON body */ }
+  if (!r.ok) {
+    const m = j && j.error && j.error.message ? j.error.message
+      : j && j.detail ? (typeof j.detail === "string" ? j.detail : JSON.stringify(j.detail)) : "HTTP " + r.status;
+    throw new Error(m);
+  }
+  return j;
+}
+const jobUrl = (id) => "/api/jobs/" + encodeURIComponent(id);
+const imgUrl = (id, i, size) => jobUrl(id) + "/image/" + i + (size ? "?size=" + size : "");
+
+/* ---------- defaults ---------- */
+function variantDefaults() {
+  const d = catalog.defaults || {}, v = $("variant").value;
+  return d[v] || {};
+}
+function samplerDefaults() {
+  const vd = variantDefaults();
+  return vd.sampler || vd.pass1 || {};
+}
+function applyPlaceholders() {
+  const vd = variantDefaults(), sd = samplerDefaults();
+  if (vd.width) $("w").placeholder = String(vd.width);
+  if (vd.height) $("h").placeholder = String(vd.height);
+  $("steps").placeholder = sd.steps != null ? String(sd.steps) : "default";
+  $("cfg").placeholder = sd.cfg != null ? String(sd.cfg) : "default";
+  fillSelect($("sampler"), catalog.samplers, sd.sampler_name);
+  fillSelect($("scheduler"), catalog.schedulers, sd.scheduler);
+  document.querySelectorAll(".kreaonly").forEach((el) => { el.hidden = $("variant").value === "moss"; });
+}
+function fillSelect(sel, list, def) {
+  const keep = sel.value;
+  sel.textContent = "";
+  const o = document.createElement("option");
+  o.value = ""; o.textContent = def ? "default (" + def + ")" : "default";
+  sel.appendChild(o);
+  for (const n of list || []) { const p = document.createElement("option"); p.value = n; p.textContent = n; sel.appendChild(p); }
+  if (keep && [...sel.options].some((x) => x.value === keep)) sel.value = keep;
+}
+
+/* ---------- LoRA list ---------- */
+function renderLoras() {
+  const box = $("lorabox"), f = $("lfilter").value.trim().toLowerCase();
+  box.textContent = "";
+  const list = shownLoras();
+  if (!list.length) { const d = document.createElement("div"); d.className = "dim"; d.style.padding = "8px"; d.textContent = catalog.loras.length ? "No match." : "No LoRAs in catalog."; box.appendChild(d); }
+  for (const n of list) {
+    const l = document.createElement("label"); l.className = "check";
+    const c = document.createElement("input"); c.type = "checkbox"; c.checked = selected.has(n);
+    c.addEventListener("change", () => { c.checked ? selected.add(n) : selected.delete(n); onChange(); });
+    l.appendChild(c); l.appendChild(document.createTextNode(n));
+    box.appendChild(l);
+  }
+  const dl = $("loradl"); dl.textContent = "";
+  for (const n of catalog.loras) { const o = document.createElement("option"); o.value = n; dl.appendChild(o); }
+  updateCount();
+}
+function shownLoras() {
+  const f = $("lfilter").value.trim().toLowerCase();
+  return catalog.loras.filter((n) => !f || n.toLowerCase().includes(f)).sort(naturalCmp);
+}
+
+/* ---------- fixed LoRAs ---------- */
+function renderFixed() {
+  const wrap = $("fixedlist"); wrap.textContent = "";
+  fixed.forEach((fx, i) => {
+    const row = document.createElement("div"); row.className = "fixed";
+    const n = document.createElement("input"); n.type = "text"; n.setAttribute("list", "loradl"); n.value = fx.name; n.setAttribute("aria-label", "Fixed LoRA name");
+    n.addEventListener("input", () => { fx.name = n.value; onChange(); });
+    const s = document.createElement("input"); s.type = "number"; s.min = "-10"; s.max = "10"; s.step = "0.05"; s.value = fx.strength; s.setAttribute("aria-label", "Fixed LoRA strength");
+    s.addEventListener("input", () => { fx.strength = s.value; onChange(); });
+    const b = document.createElement("button"); b.type = "button"; b.textContent = "Remove"; b.setAttribute("aria-label", "Remove fixed LoRA");
+    b.addEventListener("click", () => { fixed.splice(i, 1); renderFixed(); onChange(); });
+    row.append(n, s, b); wrap.appendChild(row);
+  });
+}
+
+/* ---------- Y axis ---------- */
+function parseY() {
+  const axis = $("yaxis").value, raw = $("yvals").value;
+  if (axis === "none") return { axis, list: [] };
+  if (axis === "prompt") return { axis, list: raw.split(/\r?\n/).map((s) => s.trim()).filter(Boolean) };
+  const parts = raw.split(/[,\s]+/).filter(Boolean);
+  const list = parts.map(Number);
+  return { axis, list, bad: list.some((v) => !Number.isFinite(v)) };
+}
+function updateYUi() {
+  const a = $("yaxis").value;
+  $("yvals").disabled = a === "none";
+  $("yvalslabel").textContent = a === "prompt" ? "Prompts (one per line, max 8)" : a === "none" ? "Values" : "Values (comma-separated, max 8)";
+  $("yvals").placeholder = a === "strength" ? "0.6, 0.8, 1.0" : a === "seed" ? "1, 2, 3" : a === "prompt" ? "prompt variant one\nprompt variant two" : "";
+}
+function cellCount() {
+  const y = parseY();
+  return selected.size * (y.axis === "none" ? 1 : Math.max(1, y.list.length));
+}
+function updateCount() {
+  const y = parseY(), x = selected.size, n = cellCount();
+  $("selcount").textContent = x + " selected";
+  $("cells").textContent = n + " cells (" + x + " LoRA" + (x === 1 ? "" : "s") + (y.axis !== "none" ? " x " + y.list.length + " " + y.axis : "") + ", max " + MAX_CELLS + ")";
+}
+
+/* ---------- state persistence ---------- */
+function readForm() {
+  return {
+    variant: $("variant").value, prompt: $("prompt").value, w: $("w").value, h: $("h").value,
+    seed: $("seed").value, lock: $("lock").checked, steps: $("steps").value, cfg: $("cfg").value,
+    sampler: $("sampler").value, scheduler: $("scheduler").value,
+    sharpen: $("sharpen").checked, sv: $("sv").checked, te: $("te").checked,
+    xs: $("xs").value, lfilter: $("lfilter").value, selected: [...selected],
+    fixed: fixed.map((f) => ({ name: f.name, strength: f.strength })),
+    yaxis: $("yaxis").value, yvals: $("yvals").value,
+  };
+}
+function writeForm(s) {
+  $("variant").value = s.variant || "standard";
+  $("prompt").value = s.prompt || "";
+  $("w").value = s.w || ""; $("h").value = s.h || "";
+  $("seed").value = s.seed || ""; $("lock").checked = !!s.lock;
+  $("steps").value = s.steps || ""; $("cfg").value = s.cfg || "";
+  applyPlaceholders();
+  $("sampler").value = s.sampler || ""; $("scheduler").value = s.scheduler || "";
+  $("sharpen").checked = s.sharpen !== false; $("sv").checked = s.sv !== false; $("te").checked = !!s.te;
+  $("xs").value = s.xs != null && s.xs !== "" ? s.xs : "1";
+  $("lfilter").value = s.lfilter || "";
+  selected = new Set(Array.isArray(s.selected) ? s.selected : []);
+  fixed = Array.isArray(s.fixed) ? s.fixed.map((f) => ({ name: String(f.name || ""), strength: f.strength != null ? f.strength : 1 })) : [];
+  $("yaxis").value = ["none", "strength", "seed", "prompt"].includes(s.yaxis) ? s.yaxis : "none";
+  $("yvals").value = s.yvals || "";
+  updateYUi(); renderLoras(); renderFixed(); updateCount();
+}
+function save() { try { localStorage.setItem(LS, JSON.stringify(readForm())); } catch (e) { /* storage full or blocked */ } }
+function onChange() { updateCount(); $("formerr").textContent = ""; save(); }
+
+/* ---------- build request ---------- */
+function numOrNull(id) { const v = $(id).value.trim(); if (v === "") return null; const n = Number(v); return Number.isFinite(n) ? n : NaN; }
+
+function buildBody() {
+  if (!selected.size) throw new Error("Select at least one X-axis LoRA.");
+  if (selected.size > MAX_X) throw new Error("At most " + MAX_X + " X-axis LoRAs (selected " + selected.size + ").");
+  const prompt = $("prompt").value.trim();
+  if (!prompt) throw new Error("Enter a prompt.");
+  const y = parseY();
+  if (y.bad) throw new Error("Y values must be numbers.");
+  if (y.axis !== "none" && !y.list.length) throw new Error("Enter at least one Y value, or set the Y axis to None.");
+  if (y.list.length > MAX_Y) throw new Error("At most " + MAX_Y + " Y values (entered " + y.list.length + ").");
+  if (y.axis === "seed" && y.list.some((v) => !Number.isInteger(v) || v < 0)) throw new Error("Y seeds must be whole numbers, 0 or more.");
+  const n = cellCount();
+  if (n > MAX_CELLS) throw new Error(n + " cells is over the limit of " + MAX_CELLS + ". Select fewer LoRAs or Y values.");
+
+  const variant = $("variant").value, moss = variant === "moss";
+  const base = { mode: "create", variant, prompt, batch: 1, sharpen: $("sharpen").checked };
+  for (const [id, key] of [["w", "width"], ["h", "height"]]) {
+    const v = numOrNull(id);
+    if (v === null) continue;
+    if (!Number.isInteger(v) || v < 64 || v > 8192 || v % 8) throw new Error(key + " must be a multiple of 8 between 64 and 8192.");
+    base[key] = v;
+  }
+  const seedV = numOrNull("seed");
+  if (Number.isNaN(seedV) || (seedV !== null && (!Number.isInteger(seedV) || seedV < 0 || seedV > 9007199254740991))) throw new Error("Seed must be a whole number, 0 or more.");
+  if (seedV !== null && $("lock").checked) base.seed = seedV;
+  else { base.seed = Math.floor(Math.random() * 2147483647); $("seed").value = String(base.seed); }
+  if (!moss) { base.seed_variance = $("sv").checked; base.t_enhancer = $("te").checked; }
+
+  const so = {};
+  const st = numOrNull("steps"), cf = numOrNull("cfg");
+  if (Number.isNaN(st) || (st !== null && (!Number.isInteger(st) || st < 1 || st > 100))) throw new Error("Steps must be a whole number from 1 to 100.");
+  if (Number.isNaN(cf) || (cf !== null && (cf < 0 || cf > 30))) throw new Error("CFG must be between 0 and 30.");
+  if (st !== null) so.steps = st;
+  if (cf !== null) so.cfg = cf;
+  if ($("sampler").value) so.sampler_name = $("sampler").value;
+  if ($("scheduler").value) so.scheduler = $("scheduler").value;
+  if (Object.keys(so).length) { if (variant === "detailed") base.pass1 = so; else base.sampler = so; }
+
+  const loras = [];
+  for (const f of fixed) {
+    const name = f.name.trim(); if (!name) continue;
+    const s = Number(f.strength);
+    if (!Number.isFinite(s) || s < -10 || s > 10) throw new Error("Fixed LoRA strength must be between -10 and 10.");
+    loras.push({ name, strength: s, on: true, target: "both" });
+  }
+  if (loras.length > 10) throw new Error("At most 10 fixed LoRAs.");
+  if (loras.length) base.loras = loras;
+
+  const xs = numOrNull("xs");
+  if (xs === null || Number.isNaN(xs) || xs < -10 || xs > 10) throw new Error("X strength must be between -10 and 10.");
+  const params = { mode: "xyplot", base, x_loras: [...selected].sort(naturalCmp), x_strength: xs, y_axis: y.axis };
+  if (y.axis === "strength") params.y_strengths = y.list;
+  else if (y.axis === "seed") params.y_seeds = y.list;
+  else if (y.axis === "prompt") params.y_prompts = y.list;
+  return { params };
+}
+
+/* ---------- run / poll ---------- */
+async function submit(ev) {
+  ev.preventDefault();
+  $("formerr").textContent = "";
+  let body;
+  try { body = buildBody(); } catch (e) { $("formerr").textContent = e.message; return; }
+  save();
+  $("run").disabled = true;
+  try {
+    const j = await api("/api/jobs", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+    showJob(j);
+    if (window.matchMedia("(max-width: 860px)").matches) $("current").scrollIntoView({ behavior: "smooth", block: "start" });
+  } catch (e) { $("formerr").textContent = e.message; }
+  finally { $("run").disabled = false; }
+}
+function stopPoll() { if (pollTimer) clearTimeout(pollTimer); pollTimer = null; }
+function schedulePoll(id) {
+  stopPoll();
+  pollTimer = setTimeout(async () => {
+    if (!curJob || curJob.id !== id) return;
+    try { const j = await api(jobUrl(id)); if (curJob && curJob.id === id) showJob(j); }
+    catch (e) { $("error").textContent = "Polling failed: " + e.message; schedulePoll(id); }
+  }, 1500);
+}
+function showJob(j) {
+  const prevDone = curJob && curJob.id === j.id && curJob.status === j.status && j.status === "done";
+  curJob = j;
+  $("current").hidden = false;
+  const active = j.status === "queued" || j.status === "running";
+  const live = j.live || {};
+  let st = "Status: " + j.status;
+  if (j.status === "queued" && live.queue_ahead) st += " (" + live.queue_ahead + " ahead in queue)";
+  else if (active && live.queue_ahead) st += " (" + live.queue_ahead + " ahead)";
+  if (live.max) st += " - step " + (live.step || 0) + "/" + live.max;
+  $("status").textContent = st;
+  $("barwrap").hidden = !active;
+  $("barfill").style.width = live.max ? Math.min(100, 100 * (live.step || 0) / live.max) + "%" : "0";
+  $("cancel").hidden = !active;
+  $("error").textContent = j.error ? "Error: " + (typeof j.error === "string" ? j.error : (j.error.message || JSON.stringify(j.error))) : "";
+  const w = $("warnings"); w.textContent = "";
+  for (const t of j.warnings || []) { const d = document.createElement("div"); d.textContent = "Warning: " + t; w.appendChild(d); }
+  if (active) schedulePoll(j.id); else stopPoll();
+  if (!prevDone) renderResult(j);
+  markHistory();
+  if (j.status === "done") loadHistory();
+}
+function renderResult(j) {
+  const box = $("result"); box.textContent = "";
+  if (j.status !== "done" && j.status !== "error" && j.status !== "cancelled") return;
+  const outs = j.outputs || [];
+  if (!outs.length) return;
+  const gi = outs.findIndex((o) => o.role === "final" && o.label === "XY grid");
+  if (gi >= 0) {
+    const a = document.createElement("a"); a.href = imgUrl(j.id, gi); a.target = "_blank"; a.rel = "noopener";
+    const img = document.createElement("img"); img.className = "grid-img"; img.src = imgUrl(j.id, gi); img.alt = "XY grid";
+    a.appendChild(img); box.appendChild(a);
+    const dl = document.createElement("a"); dl.href = imgUrl(j.id, gi); dl.download = "xyplot-" + j.id + ".png"; dl.textContent = "Download grid"; dl.style.display = "inline-block"; dl.style.marginTop = "6px";
+    box.appendChild(dl);
+  } else if (j.status === "done") {
+    const p = document.createElement("div"); p.className = "warn"; p.textContent = "No grid was made; showing the individual cells."; box.appendChild(p);
+  }
+  const cells = document.createElement("div"); cells.className = "cells";
+  outs.forEach((o, i) => {
+    if (i === gi) return;
+    const c = document.createElement("div"); c.className = "cell";
+    const a = document.createElement("a"); a.href = imgUrl(j.id, i); a.target = "_blank"; a.rel = "noopener";
+    const img = document.createElement("img"); img.loading = "lazy"; img.src = imgUrl(j.id, i, 384); img.alt = String(o.label || "cell " + (i + 1));
+    a.appendChild(img); c.appendChild(a);
+    c.appendChild(document.createTextNode(String(o.label || "")));
+    cells.appendChild(c);
+  });
+  if (cells.childElementCount) box.appendChild(cells);
+}
+async function cancelJob() {
+  if (!curJob) return;
+  try { await api(jobUrl(curJob.id) + "/cancel", { method: "POST" }); } catch (e) { $("error").textContent = e.message; }
+}
+
+/* ---------- history ---------- */
+async function loadHistory() {
+  try {
+    const d = await api("/api/xyplots?limit=30");
+    renderHistory(d.jobs || []);
+  } catch (e) { $("histpanel").hidden = false; $("histempty").hidden = false; $("histempty").textContent = "History unavailable: " + e.message; }
+}
+function renderHistory(jobs) {
+  const h = $("hist"); h.textContent = "";
+  $("histpanel").hidden = !jobs.length;
+  $("histempty").hidden = jobs.length > 0;
+  $("histempty").textContent = "No past XY plots.";
+  for (const j of jobs) {
+    const it = document.createElement("div"); it.className = "hitem"; it.dataset.id = j.id;
+    const b = document.createElement("button"); b.type = "button"; b.className = "open";
+    const bp = (j.params && j.params.base && j.params.base.prompt) || "";
+    b.setAttribute("aria-label", "Load XY plot: " + bp.slice(0, 60));
+    const img = document.createElement("img"); img.loading = "lazy"; img.alt = ""; img.src = imgUrl(j.id, 0, 384);
+    b.appendChild(img);
+    b.addEventListener("click", () => openHistory(j.id));
+    const del = document.createElement("button"); del.type = "button"; del.className = "del"; del.textContent = "x"; del.setAttribute("aria-label", "Delete this XY plot");
+    del.addEventListener("click", () => deleteHistory(j.id));
+    const cap = document.createElement("div"); cap.className = "cap"; cap.textContent = bp; cap.title = bp;
+    it.append(b, del, cap); h.appendChild(it);
+  }
+  markHistory();
+}
+function markHistory() {
+  document.querySelectorAll(".hitem").forEach((el) => el.querySelector(".open").classList.toggle("sel", !!curJob && el.dataset.id === curJob.id));
+}
+async function openHistory(id) {
+  try {
+    const j = await api(jobUrl(id));
+    refillFromParams(j.params);
+    curJob = null; showJob(j);
+  } catch (e) { $("error").textContent = e.message; }
+}
+async function deleteHistory(id) {
+  if (!confirm("Delete this XY plot and its images? This cannot be undone.")) return;
+  try {
+    await api(jobUrl(id), { method: "DELETE" });
+    if (curJob && curJob.id === id) { curJob = null; stopPoll(); $("result").textContent = ""; $("status").textContent = "Deleted."; $("barwrap").hidden = true; $("cancel").hidden = true; }
+    loadHistory();
+  } catch (e) { $("error").textContent = e.message; }
+}
+function refillFromParams(p) {
+  if (!p || !p.base) return;
+  const b = p.base, s = readForm();
+  const so = b.sampler || b.pass1 || {};
+  Object.assign(s, {
+    variant: b.variant || "standard", prompt: b.prompt || "",
+    w: b.width || "", h: b.height || "", seed: b.seed != null ? String(b.seed) : "", lock: b.seed != null,
+    steps: so.steps != null ? so.steps : "", cfg: so.cfg != null ? so.cfg : "",
+    sampler: so.sampler_name || "", scheduler: so.scheduler || "",
+    sharpen: b.sharpen !== false, sv: b.seed_variance !== false, te: !!b.t_enhancer,
+    xs: p.x_strength != null ? p.x_strength : 1, selected: Array.isArray(p.x_loras) ? p.x_loras : [],
+    fixed: (b.loras || []).map((l) => ({ name: l.name, strength: l.strength })),
+    yaxis: p.y_axis || "none",
+    yvals: p.y_axis === "strength" ? (p.y_strengths || []).join(", ") : p.y_axis === "seed" ? (p.y_seeds || []).join(", ") : p.y_axis === "prompt" ? (p.y_prompts || []).join("\n") : "",
+  });
+  writeForm(s); save();
+}
+
+/* ---------- wiring ---------- */
+async function init() {
+  try { catalog = Object.assign(catalog, await api("/api/catalog")); }
+  catch (e) { $("formerr").textContent = "Could not load catalog: " + e.message; }
+  catalog.loras = Array.isArray(catalog.loras) ? catalog.loras : [];
+  let s = {};
+  try { s = JSON.parse(localStorage.getItem(LS) || "{}") || {}; } catch (e) { s = {}; }
+  writeForm(s);
+  for (const id of ["prompt", "w", "h", "seed", "lock", "steps", "cfg", "sampler", "scheduler", "sharpen", "sv", "te", "xs", "yvals"]) $(id).addEventListener("input", onChange);
+  $("variant").addEventListener("change", () => { applyPlaceholders(); onChange(); });
+  $("yaxis").addEventListener("change", () => { updateYUi(); onChange(); });
+  $("lfilter").addEventListener("input", () => { renderLoras(); save(); });
+  $("selall").addEventListener("click", () => { for (const n of shownLoras()) selected.add(n); renderLoras(); onChange(); });
+  $("selnone").addEventListener("click", () => { selected.clear(); renderLoras(); onChange(); });
+  $("addfixed").addEventListener("click", () => { fixed.push({ name: "", strength: 1 }); renderFixed(); onChange(); });
+  $("dice").addEventListener("click", () => { $("seed").value = String(Math.floor(Math.random() * 2147483647)); onChange(); });
+  $("form").addEventListener("submit", submit);
+  $("cancel").addEventListener("click", cancelJob);
+  loadHistory();
+}
+init();
+</script>
+</body>
+</html>

@@ -16,7 +16,7 @@ import { useServer } from "./store/health";
 import { isActive, useJobs } from "./store/jobs";
 import { useUi, type Tab } from "./store/ui";
 
-const TABS: Record<string, Tab> = { "1": "create", "2": "edit", "3": "gallery" };
+const TABS: Record<string, Tab> = { "1": "create", "2": "edit", "3": "gallery", "4": "xyplot" };
 
 function useStartup() {
   const connected = useJobs((s) => s.connected);

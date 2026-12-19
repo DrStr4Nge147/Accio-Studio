@@ -224,7 +224,42 @@ class CharSheetParams(Strict):
         return self
 
 
-JobParams = Annotated[Union[CreateParams, MultiEditParams, InpaintParams, OutpaintParams, CharSheetParams], Field(discriminator="mode")]
+XY_MAX_CELLS = 64
+LoraName = Annotated[str, StringConstraints(min_length=1, max_length=300)]  # same constraint as LoraEntry.name
+StrengthValue = Annotated[float, Field(ge=-10, le=10)]
+
+
+class XyPlotParams(Strict):
+    """XY plot: the same Create job once per cell. X = LoRA files (e.g. training epochs), Y = optional second axis."""
+
+    mode: Literal["xyplot"]
+    base: CreateParams  # every cell's settings; its loras are added to every cell as well
+    x_loras: list[LoraName] = Field(min_length=1, max_length=16)
+    x_strength: float = Field(1.0, ge=-10, le=10)
+    y_axis: Literal["none", "strength", "seed", "prompt"] = "none"
+    y_strengths: list[StrengthValue] = Field(default_factory=list, max_length=8)
+    y_seeds: list[Seed] = Field(default_factory=list, max_length=8)
+    y_prompts: list[Prompt] = Field(default_factory=list, max_length=8)
+
+    @model_validator(mode="after")
+    def _axes(self) -> "XyPlotParams":
+        if len(set(self.x_loras)) != len(self.x_loras):
+            raise ValueError("each LoRA can be chosen once")
+        if self.base.batch != 1:
+            raise ValueError("An XY plot renders one picture per cell: set batch to 1")
+        lists = {"strength": self.y_strengths, "seed": self.y_seeds, "prompt": self.y_prompts}
+        for axis, values in lists.items():
+            if axis == self.y_axis and not values:
+                raise ValueError(f"y_axis is {axis!r}: add at least one value")
+            if axis != self.y_axis and values:
+                raise ValueError(f"y_{axis}s must be empty when y_axis is {self.y_axis!r}")
+        rows = len(lists.get(self.y_axis, [])) or 1
+        if len(self.x_loras) * rows > XY_MAX_CELLS:
+            raise ValueError(f"An XY plot can have at most {XY_MAX_CELLS} cells")
+        return self
+
+
+JobParams = Annotated[Union[CreateParams, MultiEditParams, InpaintParams, OutpaintParams, CharSheetParams, XyPlotParams], Field(discriminator="mode")]
 
 
 class JobRequest(Strict):

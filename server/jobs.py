@@ -106,7 +106,8 @@ class JobManager:
 
     async def add_client(self, ws: WebSocket) -> None:
         self.clients.add(ws)
-        await ws.send_json({"type": "snapshot", "jobs": [self.public(j["id"]) for j in self.history.active() if not j["parent"]]})
+        jobs = [j for j in self.history.active() if not j["parent"] and j["mode"] != "xyplot"]
+        await ws.send_json({"type": "snapshot", "jobs": [self.public(j["id"]) for j in jobs]})
 
     def drop_client(self, ws: WebSocket) -> None:
         self.clients.discard(ws)
@@ -120,8 +121,8 @@ class JobManager:
 
     async def _broadcast_job(self, job_id: str) -> None:
         job = self.history.get(job_id)
-        if job and job["parent"]:
-            return  # a sheet's per-view renders are shown through the sheet, not as jobs of their own
+        if job and (job["parent"] or job["mode"] == "xyplot"):
+            return  # a sheet's per-view renders are shown through the sheet; XY plots have their own page (the app's UI does not know them)
         msg = {"type": "job", "job": self.public(job_id)}
         await self._send_all(lambda ws: ws.send_json(msg))
 
